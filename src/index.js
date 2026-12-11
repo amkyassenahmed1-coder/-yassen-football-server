@@ -15,7 +15,10 @@ export default {
       const roomId = url.pathname.split("/")[2];
 
       if (!roomId) {
-        return Response.json({ error: "Room ID required" }, { status: 400 });
+        return Response.json(
+          { error: "Room ID required" },
+          { status: 400 }
+        );
       }
 
       const id = env.MATCH_ROOM.idFromName(roomId);
@@ -24,7 +27,10 @@ export default {
       return room.fetch(request);
     }
 
-    return Response.json({ error: "Not Found" }, { status: 404 });
+    return Response.json(
+      { error: "Not Found" },
+      { status: 404 }
+    );
   }
 };
 
@@ -32,13 +38,12 @@ export class MatchRoom {
   constructor(ctx, env) {
     this.ctx = ctx;
     this.env = env;
-    this.players = new Set();
   }
 
   async fetch(request) {
     if (request.headers.get("Upgrade") !== "websocket") {
       return Response.json({
-        room: "YASSEN FOOTBALL",
+        room: "YASSEN FOOTBALL 2027",
         status: "READY"
       });
     }
@@ -47,37 +52,34 @@ export class MatchRoom {
     const client = pair[0];
     const server = pair[1];
 
-    server.accept();
-    this.players.add(server);
+    this.ctx.acceptWebSocket(server);
 
     server.send(JSON.stringify({
       type: "CONNECTED",
       message: "Welcome to YASSEN FOOTBALL 2027"
     }));
 
-    server.addEventListener("message", event => {
-      for (const player of this.players) {
-        if (player !== server) {
-          try {
-            player.send(event.data);
-          } catch (error) {
-            this.players.delete(player);
-          }
-        }
-      }
-    });
-
-    server.addEventListener("close", () => {
-      this.players.delete(server);
-    });
-
-    server.addEventListener("error", () => {
-      this.players.delete(server);
-    });
-
     return new Response(null, {
       status: 101,
       webSocket: client
     });
+  }
+
+  webSocketMessage(sender, message) {
+    for (const player of this.ctx.getWebSockets()) {
+      if (player !== sender) {
+        try {
+          player.send(message);
+        } catch {}
+      }
+    }
+  }
+
+  webSocketClose(ws, code, reason) {
+    ws.close(code, reason);
+  }
+
+  webSocketError(ws, error) {
+    ws.close(1011, "Connection error");
   }
 }
